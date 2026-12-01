@@ -47,13 +47,30 @@ smart-meeting-assistant/
 └── README.md
 ```
 
+## Тестирование
+
+````bash
+# Unit-тесты (без БД)
+make test
+
+# С -race
+make race
+
+# Покрытие
+make cover
+
+# Интеграционные (требует Docker)
+make integration
+
+
+
 ## Запуск end-to-end
 
 Терминал 1: PostgreSQL
 
 ```bash
 docker run --name sma-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=sma -p 5432:5432 -d postgres
-```
+````
 
 Терминал 2: воркер
 
