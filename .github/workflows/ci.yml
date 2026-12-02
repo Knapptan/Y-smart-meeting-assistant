@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, 'iter*']
+  pull_request:
+
+jobs:
+  # ---------- UNIT ----------
+  unit:
+    name: unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache: true
+
+      - name: go mod download
+        run: go mod download
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test (-race)
+        run: go test -race -count=1 -p 1 ./...
+
+      - name: coverage
+        run: |
+          go test -coverprofile=coverage.out ./...
+          go tool cover -func=coverage.out | tail -1
+
+  # ---------- INTEGRATION ----------
+  integration:
+    name: integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sma_test
+          POSTGRES_PASSWORD: sma_test
+          POSTGRES_DB: sma_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U sma_test -d sma_test"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache: true
+
+      - name: go mod download
+        run: go mod download
+
+      - name: integration tests (with -tags=integration)
+        env:
+          TEST_DB_DSN: 'postgres://sma_test:sma_test@localhost:5433/sma_test?sslmode=disable'
+        run: go test -race -count=1 -v -tags=integration -p 1 ./internal/repository/...
