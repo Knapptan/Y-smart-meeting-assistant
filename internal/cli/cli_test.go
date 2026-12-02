@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/Knapptan/Y-smart-meeting-assistant/internal/domain"
@@ -88,6 +90,11 @@ func TestCLI_Start_Error(t *testing.T) {
 
 func TestCLI_Load_Success(t *testing.T) {
 	var out, errOut bytes.Buffer
+
+	// Временный файл, чтобы пройти валидацию существования в сервисе.
+	tmp := filepath.Join(t.TempDir(), "a.txt")
+	require.NoError(t, os.WriteFile(tmp, []byte("audio"), 0o644))
+
 	meetings := &mockMeetingRepo{
 		CreateMeetingWithTaskFunc: func(_ context.Context, m *domain.Meeting) (*domain.Task, error) {
 			m.ID = 42
@@ -96,7 +103,7 @@ func TestCLI_Load_Success(t *testing.T) {
 	}
 	c := New(newTestService(nil, meetings, nil, nil, nil, nil, nil), "alice", &out, &errOut)
 
-	err := c.Run(context.Background(), []string{"load", "testdata/a.txt"})
+	err := c.Run(context.Background(), []string{"load", tmp})
 	require.NoError(t, err)
 	assert.Contains(t, out.String(), "id=42")
 	assert.Contains(t, out.String(), "задача=7")
@@ -356,15 +363,4 @@ func TestCLI_Retry_NotAllowed(t *testing.T) {
 	err := c.Run(context.Background(), []string{"retry", "1"})
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "нельзя перезапустить")
-}
-
-// --- CheckUserExists (заглушка) ---
-
-func TestCLI_CheckUserExists_Stub(t *testing.T) {
-	var out, errOut bytes.Buffer
-	c := New(newTestService(nil, nil, nil, nil, nil, nil, nil), "alice", &out, &errOut)
-
-	user, err := c.CheckUserExists(context.Background())
-	assert.NoError(t, err)
-	assert.Nil(t, user)
 }

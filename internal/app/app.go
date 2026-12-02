@@ -32,9 +32,15 @@ func Run(ctx context.Context, cfg *config.Config, args []string) error {
 	}
 	slog.Info("migrations applied")
 
-	// 3. Клиенты внешних API (mock).
-	speechClient := speech.NewMockClient(cfg.MockTranscriptPath, 0)
-	llmClient := llm.NewMockClient(cfg.MockSummaryPath, 0)
+	// 3. Клиенты внешних API — выбор реализации по конфигурации.
+	speechClient, err := speech.New(cfg.SpeechProvider, cfg.MockTranscriptPath, 0)
+	if err != nil {
+		return fmt.Errorf("init speech client: %w", err)
+	}
+	llmClient, err := llm.New(cfg.LLMProvider, cfg.MockSummaryPath, 0)
+	if err != nil {
+		return fmt.Errorf("init llm client: %w", err)
+	}
 
 	// 4. Репозитории.
 	userRepo := repository.NewUserRepo(db)

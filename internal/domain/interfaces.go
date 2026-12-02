@@ -15,7 +15,7 @@ type LLMClient interface {
 	// Summarize возвращает краткую выжимку по транскрипции.
 	Summarize(ctx context.Context, transcript string) (string, error)
 	// Ask отвечает на вопрос по контексту (материалам встречи).
-	Ask(ctx context.Context, question, context string) (string, error)
+	Ask(ctx context.Context, question, ctxText string) (string, error)
 }
 
 // MeetingRepository — работа с встречами в БД.

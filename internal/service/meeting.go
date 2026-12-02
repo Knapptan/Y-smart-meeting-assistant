@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 
 	"github.com/Knapptan/Y-smart-meeting-assistant/internal/domain"
@@ -14,7 +15,6 @@ import (
 // Общие ошибки сервисного слоя.
 var (
 	ErrNotFound        = errors.New("not found")
-	ErrForbidden       = errors.New("forbidden")
 	ErrInvalidInput    = errors.New("invalid input")
 	ErrRetryNotAllowed = errors.New("retry not allowed: task is not failed or attempts exhausted")
 )
@@ -73,6 +73,14 @@ func (s *MeetingService) Create(ctx context.Context, in CreateInput) (*domain.Me
 	}
 	if in.FilePath == "" {
 		return nil, nil, fmt.Errorf("%w: file path is required", ErrInvalidInput)
+	}
+	// Валидация: файл должен существовать и быть регулярным.
+	info, statErr := os.Stat(in.FilePath)
+	if statErr != nil {
+		return nil, nil, fmt.Errorf("%w: file %q: %v", ErrInvalidInput, in.FilePath, statErr)
+	}
+	if info.IsDir() {
+		return nil, nil, fmt.Errorf("%w: %q is a directory, not a file", ErrInvalidInput, in.FilePath)
 	}
 	if in.Title == "" {
 		in.Title = in.FilePath

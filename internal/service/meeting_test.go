@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -176,15 +178,28 @@ func TestMeetingService_Create(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("success", func(t *testing.T) {
+		// Реальный временный файл: сервис валидирует существование.
+		tmp := filepath.Join(t.TempDir(), "meeting.txt")
+		require.NoError(t, os.WriteFile(tmp, []byte("audio"), 0o644))
+
 		svc := newSvc()
 		m, task, err := svc.Create(ctx, CreateInput{
 			UserExternalID: "alice",
-			FilePath:       "/tmp/file.txt",
+			FilePath:       tmp,
 		})
 		require.NoError(t, err)
 		assert.Equal(t, int64(10), m.ID)
 		assert.Equal(t, int64(100), task.ID)
-		assert.Equal(t, "/tmp/file.txt", m.Title) // title = path если не задан
+		assert.Equal(t, tmp, m.Title) // title = path если не задан
+	})
+
+	t.Run("file does not exist", func(t *testing.T) {
+		svc := newSvc()
+		_, _, err := svc.Create(ctx, CreateInput{
+			UserExternalID: "alice",
+			FilePath:       "/tmp/definitely-missing-file-xyz.txt",
+		})
+		assert.ErrorIs(t, err, ErrInvalidInput)
 	})
 
 	t.Run("empty user id", func(t *testing.T) {
@@ -374,6 +389,10 @@ func TestMeetingService_ErrorWrapping(t *testing.T) {
 	ctx := context.Background()
 	repoErr := errors.New("db is dead")
 
+	// Реальный файл, чтобы пройти валидацию до вызова репозитория.
+	tmp := filepath.Join(t.TempDir(), "x.txt")
+	require.NoError(t, os.WriteFile(tmp, []byte("audio"), 0o644))
+
 	svc := newSvc(
 		func(d *testDeps) {
 			d.users.getOrCreateFn = func(_ context.Context, _ string) (*domain.User, error) {
@@ -381,7 +400,7 @@ func TestMeetingService_ErrorWrapping(t *testing.T) {
 			}
 		},
 	)
-	_, _, err := svc.Create(ctx, CreateInput{UserExternalID: "alice", FilePath: "/x"})
+	_, _, err := svc.Create(ctx, CreateInput{UserExternalID: "alice", FilePath: tmp})
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, repoErr), "ошибка репозитория должна быть обёрнута, а не потеряна")
 	assert.True(t, strings.Contains(err.Error(), "get or create user"))

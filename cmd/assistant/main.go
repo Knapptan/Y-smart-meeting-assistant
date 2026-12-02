@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log/slog"
 	"os"
@@ -23,13 +24,14 @@ func main() {
 		os.Exit(2)
 	}
 
-	// Контекст, отменяемый по SIGTERM/SIGINT/SIGQUIT.
 	ctx, stop := signal.NotifyContext(context.Background(),
 		syscall.SIGTERM, syscall.SIGINT, syscall.SIGQUIT)
 	defer stop()
 
-	if err := app.Run(ctx, cfg, os.Args[1:]); err != nil {
-		slog.Error("app failed", "error", err)
+	if err := app.Run(ctx, cfg, flag.Args()); err != nil {
+		// Пользователю — в stderr, без JSON-лога.
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		slog.Debug("app failed", "error", err)
 		os.Exit(1)
 	}
 }

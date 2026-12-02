@@ -144,15 +144,27 @@ func (s *ProcessingService) worker(ctx context.Context, workerID int) {
 func (s *ProcessingService) processOne(ctx context.Context, logger *slog.Logger, task *domain.Task, meeting *domain.Meeting) {
 	// Обёртка: при ошибке — перевести в failed и сохранить текст ошибки.
 	fail := func(stage string, err error) {
+		// Отмена контекста (shutdown) — не ошибка задачи: возвращаем в очередь,
+		// чтобы следующий воркер (после рестарта) её подхватил.
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			logger.Info("worker: task cancelled, requeue", "stage", stage, "task_id", task.ID)
+			bg := context.Background()
+			if e := s.tasks.UpdateStatus(bg, task.ID, domain.StatusCreated, ""); e != nil {
+				logger.Error("worker: requeue task failed", "error", e)
+			}
+			if e := s.meetings.UpdateStatus(bg, meeting.ID, domain.StatusCreated, ""); e != nil {
+				logger.Error("worker: requeue meeting failed", "error", e)
+			}
+			return
+		}
+
 		logger.Error("worker: processing failed", "stage", stage, "error", err, "task_id", task.ID)
 		errMsg := fmt.Sprintf("%s: %v", stage, err)
-
-		// Задача — failed.
-		if e := s.tasks.UpdateStatus(context.Background(), task.ID, domain.StatusFailed, errMsg); e != nil {
+		bg := context.Background()
+		if e := s.tasks.UpdateStatus(bg, task.ID, domain.StatusFailed, errMsg); e != nil {
 			logger.Error("worker: update task status failed", "error", e)
 		}
-		// Встреча — failed.
-		if e := s.meetings.UpdateStatus(context.Background(), meeting.ID, domain.StatusFailed, errMsg); e != nil {
+		if e := s.meetings.UpdateStatus(bg, meeting.ID, domain.StatusFailed, errMsg); e != nil {
 			logger.Error("worker: update meeting status failed", "error", e)
 		}
 	}

@@ -1,0 +1,12 @@
+# binaries
+assistant
+sma-test
+
+# test artifacts
+*.test
+coverage.out
+coverage.html
+
+# IDE
+.idea/
+.vscode/

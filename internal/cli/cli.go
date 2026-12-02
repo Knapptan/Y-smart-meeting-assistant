@@ -12,7 +12,6 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/Knapptan/Y-smart-meeting-assistant/internal/domain"
 	"github.com/Knapptan/Y-smart-meeting-assistant/internal/service"
 )
 
@@ -264,9 +263,4 @@ func (c *CLI) cmdRetry(ctx context.Context, args []string) error {
 	}
 	fmt.Fprintf(c.stdout, "Задача %d перезапущена (попытка %d)\n", task.ID, task.Attempts)
 	return nil
-}
-
-// CheckUserExists — экспорт для main (проверка перед запуском).
-func (c *CLI) CheckUserExists(ctx context.Context) (*domain.User, error) {
-	return nil, nil // заглушка, не используется
 }

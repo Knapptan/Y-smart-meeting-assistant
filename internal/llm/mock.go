@@ -12,17 +12,12 @@ import (
 )
 
 // MockClient — тестовая реализация LLMClient.
-// Summarize возвращает заранее подготовленную выжимку из файла,
-// Ask — детерминированный ответ на основе ключевых слов вопроса
-// и переданного контекста.
 type MockClient struct {
 	summaryPath string
 	delay       time.Duration
 }
 
 // NewMockClient создаёт mock-клиент.
-// summaryPath — путь к файлу с заранее подготовленной выжимкой.
-// delay — искусственная задержка; 0 — без задержки.
 func NewMockClient(summaryPath string, delay time.Duration) *MockClient {
 	return &MockClient{
 		summaryPath: summaryPath,
@@ -34,8 +29,7 @@ func NewMockClient(summaryPath string, delay time.Duration) *MockClient {
 var _ domain.LLMClient = (*MockClient)(nil)
 
 // Summarize возвращает заранее подготовленную выжимку из файла.
-// Параметр transcript игнорируется.
-func (c *MockClient) Summarize(ctx context.Context, transcript string) (string, error) {
+func (c *MockClient) Summarize(ctx context.Context, _ string) (string, error) {
 	if c.delay > 0 {
 		select {
 		case <-time.After(c.delay):
@@ -54,13 +48,8 @@ func (c *MockClient) Summarize(ctx context.Context, transcript string) (string, 
 	return string(data), nil
 }
 
-// Ask возвращает детерминированный ответ на вопрос.
-// Логика: если в вопросе есть ключевые слова (бюджет, найм, дедлайн и т.п.) —
-// отвечаем конкретным фактом из контекста; иначе — общая заглушка,
-// в которой упоминается начало контекста.
-//
-// Это позволяет демонстрировать «работу LLM» без внешнего API.
-func (c *MockClient) Ask(ctx context.Context, question, contextText string) (string, error) {
+// Ask возвращает детерминированный ответ на вопрос по контексту.
+func (c *MockClient) Ask(ctx context.Context, question, ctxText string) (string, error) {
 	if c.delay > 0 {
 		select {
 		case <-time.After(c.delay):
@@ -70,39 +59,38 @@ func (c *MockClient) Ask(ctx context.Context, question, contextText string) (str
 	}
 
 	q := strings.ToLower(question)
-	ctxLower := strings.ToLower(contextText)
+	ctxLower := strings.ToLower(ctxText)
 
 	switch {
 	case strings.Contains(q, "бюджет") || strings.Contains(q, "деньг") || strings.Contains(q, "маркетинг"):
 		if i := strings.Index(ctxLower, "бюджет"); i >= 0 {
-			return pickSentence(contextText, i), nil
+			return pickSentence(ctxText, i), nil
 		}
 		return "В материалах встречи упоминается бюджет, но точная сумма не найдена.", nil
 
 	case strings.Contains(q, "найм") || strings.Contains(q, "ваканс") || strings.Contains(q, "сотрудник"):
 		if i := strings.Index(ctxLower, "найм"); i >= 0 {
-			return pickSentence(contextText, i), nil
+			return pickSentence(ctxText, i), nil
 		}
 		return "В материалах встречи обсуждается найм, но детали не найдены.", nil
 
 	case strings.Contains(q, "дедлайн") || strings.Contains(q, "срок") || strings.Contains(q, "когда"):
 		if i := strings.Index(ctxLower, "дедлайн"); i >= 0 {
-			return pickSentence(contextText, i), nil
+			return pickSentence(ctxText, i), nil
 		}
 		if i := strings.Index(ctxLower, "срок"); i >= 0 {
-			return pickSentence(contextText, i), nil
+			return pickSentence(ctxText, i), nil
 		}
 		return "Явных дедлайнов в материалах встречи не зафиксировано.", nil
 
 	case strings.Contains(q, "запуск") || strings.Contains(q, "сервис") || strings.Contains(q, "релиз"):
 		if i := strings.Index(ctxLower, "запуск"); i >= 0 {
-			return pickSentence(contextText, i), nil
+			return pickSentence(ctxText, i), nil
 		}
 		return "Информации о запуске в материалах встречи нет.", nil
 	}
 
-	// Общий ответ: цитируем первое предложение контекста.
-	snippet := firstSentence(contextText)
+	snippet := firstSentence(ctxText)
 	if snippet == "" {
 		return "По материалам встречи ответить не могу: контекст пуст.", nil
 	}
@@ -111,7 +99,6 @@ func (c *MockClient) Ask(ctx context.Context, question, contextText string) (str
 
 // pickSentence возвращает предложение, содержащее позицию i.
 func pickSentence(text string, i int) string {
-	// Найти начало предложения (после '.', '!', '?', '\n').
 	start := 0
 	for j := i - 1; j >= 0; j-- {
 		if text[j] == '.' || text[j] == '!' || text[j] == '?' || text[j] == '\n' {
@@ -119,7 +106,6 @@ func pickSentence(text string, i int) string {
 			break
 		}
 	}
-	// Найти конец предложения.
 	end := len(text)
 	for j := i; j < len(text); j++ {
 		if text[j] == '.' || text[j] == '!' || text[j] == '?' || text[j] == '\n' {
