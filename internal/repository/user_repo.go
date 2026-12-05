@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/Knapptan/Y-smart-meeting-assistant/internal/domain"
 )
@@ -50,12 +49,4 @@ func (r *UserRepo) GetByExternalID(ctx context.Context, externalID string) (*dom
 		return nil, err
 	}
 	return &u, nil
-}
-
-// touch обновляет updated_at у встречи (вспомогательная функция).
-func touchMeeting(ctx context.Context, tx *sql.Tx, meetingID int64) error {
-	_, err := tx.ExecContext(ctx,
-		`UPDATE meetings SET updated_at = $1 WHERE id = $2`,
-		time.Now(), meetingID)
-	return err
 }
